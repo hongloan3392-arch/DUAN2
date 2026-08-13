@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: photolab-stem-3
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app

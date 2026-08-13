@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotoLab STEM 3.0</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <div class="logo">🎨 PhotoLab STEM 3.0</div>
+    <div class="subtitle">Tin học 10 • Python • Xử lý ảnh • Tranh số hóa</div>
+  </div>
+  <div class="tech">Flask + Pillow + JavaScript</div>
+</header>
+
+<main>
+<section class="hero">
+  <div>
+    <span class="badge">SẢN PHẨM STEM</span>
+    <h1>Từ ảnh chụp đến tác phẩm số</h1>
+    <p>
+      Website giúp học sinh vận dụng Python để xử lý dữ liệu hình ảnh,
+      thử nghiệm thuật toán và tạo ra nhiều phong cách tranh số hóa.
+    </p>
+  </div>
+  <div class="pipeline">
+    <span>📷 Ảnh</span><b>→</b><span>🐍 Python</span><b>→</b>
+    <span>⚙️ Thuật toán</span><b>→</b><span>🎨 Tranh số</span>
+  </div>
+</section>
+
+<section class="workspace">
+<aside class="panel">
+  <h2>① Chọn ảnh</h2>
+  <label class="upload">
+    <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp">
+    <strong>📷 Chọn ảnh từ máy</strong>
+    <small>JPG • PNG • WEBP • tối đa 12 MB</small>
+  </label>
+
+  <h2>② Phong cách</h2>
+  <div class="styles">
+    <button class="style active" data-style="digital_paint">🖌️ Tranh số</button>
+    <button class="style" data-style="watercolor">💧 Màu nước</button>
+    <button class="style" data-style="oil">🛢️ Sơn dầu</button>
+    <button class="style" data-style="pencil">✏️ Tranh chì</button>
+    <button class="style" data-style="cartoon">🎨 Hoạt hình</button>
+    <button class="style" data-style="pixel">🟦 Pixel Art</button>
+    <button class="style" data-style="vintage">📜 Vintage</button>
+    <button class="style" data-style="neon">💡 Neon</button>
+    <button class="style" data-style="grayscale">◑ Đen trắng</button>
+    <button class="style" data-style="scan">📄 Số hóa tài liệu</button>
+  </div>
+
+  <div class="control">
+    <div><span>Mức độ hiệu ứng</span><b id="strengthValue">65</b></div>
+    <input id="strength" type="range" min="10" max="100" value="65">
+  </div>
+
+  <h2>③ Điều chỉnh RGB</h2>
+  <div class="rgb">
+    <label>R <input id="r" type="range" min="0" max="200" value="100"></label>
+    <label>G <input id="g" type="range" min="0" max="200" value="100"></label>
+    <label>B <input id="b" type="range" min="0" max="200" value="100"></label>
+  </div>
+
+  <h2>④ Xoay ảnh</h2>
+  <div class="rotate">
+    <button data-rotate="-90">↶ 90°</button>
+    <button data-rotate="90">↷ 90°</button>
+    <button data-rotate="180">↕ 180°</button>
+  </div>
+
+  <button id="run" class="primary">✨ Tạo tranh số hóa</button>
+  <button id="reset" class="secondary">↺ Làm lại</button>
+  <p id="status">Hãy chọn ảnh để bắt đầu.</p>
+</aside>
+
+<section class="panel result-panel">
+  <div class="result-head">
+    <h2>⑤ So sánh trước – sau</h2>
+    <a id="download" class="download disabled" download="PhotoLab-tranh-so-hoa.png">⬇ Tải ảnh</a>
+  </div>
+
+  <div class="compare">
+    <div class="image-box">
+      <div class="label">ẢNH GỐC</div>
+      <div class="viewer"><img id="original"></div>
+    </div>
+    <div class="image-box">
+      <div class="label">KẾT QUẢ</div>
+      <div class="viewer"><div id="empty">🎨<small>Kết quả sẽ xuất hiện ở đây</small></div><img id="result"></div>
+    </div>
+  </div>
+
+  <div id="loading">⏳ Python đang xử lý ảnh…</div>
+</section>
+</section>
+
+<section class="stem">
+  <div><b>S</b><strong>Science</strong><p>Pixel, RGB, màu sắc, độ sáng, tương phản.</p></div>
+  <div><b>T</b><strong>Technology</strong><p>Python, Flask, Pillow, HTML, CSS, JavaScript.</p></div>
+  <div><b>E</b><strong>Engineering</strong><p>Thiết kế thuật toán, giao diện, kiểm thử và cải tiến.</p></div>
+  <div><b>M</b><strong>Mathematics</strong><p>Giá trị 0–255, tỉ lệ, kích thước và mức độ xử lý.</p></div>
+</section>
+
+<section class="about">
+  <div>
+    <span class="badge">VẤN ĐỀ THỰC TIỄN</span>
+    <h2>Làm thế nào biến một bức ảnh thông thường thành một tác phẩm số?</h2>
+    <p>
+      Học sinh xác định bài toán, tìm hiểu pixel và hệ màu RGB, thiết kế thuật toán,
+      lập trình bằng Python, kiểm thử với nhiều ảnh và đánh giá chất lượng kết quả.
+    </p>
+  </div>
+  <div class="steps">
+    <span>1. Xác định vấn đề</span><span>2. Thiết kế giải pháp</span>
+    <span>3. Lập trình</span><span>4. Kiểm thử</span><span>5. Cải tiến</span>
+  </div>
+</section>
+</main>
+
+<footer>PhotoLab STEM 3.0 • Sản phẩm thực hành lập trình Python Tin học 10</footer>
+<script src="/static/script.js"></script>
+</body>
+</html>
