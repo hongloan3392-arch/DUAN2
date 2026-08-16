@@ -1,108 +1,60 @@
+from flask import Flask,render_template,request,jsonify,send_file
+from PIL import Image,ImageEnhance,ImageFilter,ImageOps,ImageChops
+import io,os
+app=Flask(__name__);app.config["MAX_CONTENT_LENGTH"]=12*1024*1024
 
-from flask import Flask, render_template, request, jsonify, send_file
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps, ImageChops
-import io, os, traceback
-
-app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
-MAX_SIDE = 1600
-ALLOWED = {"jpg","jpeg","png","webp"}
-
-def num(v, default, lo, hi):
-    try: return max(lo, min(hi, float(v)))
-    except: return default
-
-def read_image(raw):
-    im = Image.open(io.BytesIO(raw))
-    im.load()
-    if im.mode == "RGBA":
-        bg = Image.new("RGB", im.size, "white")
-        bg.paste(im, mask=im.getchannel("A"))
-        im = bg
-    else:
-        im = im.convert("RGB")
-    im.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
-    return im
-
-def digital_paint(im, strength=70):
-    s = num(strength,70,10,100)/100
-    smooth = im.filter(ImageFilter.GaussianBlur(1 if s < .75 else 2))
-    reduced = ImageOps.posterize(smooth, 5 if s < .4 else 4 if s < .8 else 3)
-    reduced = ImageEnhance.Color(reduced).enhance(1.05+.65*s)
-    reduced = ImageEnhance.Contrast(reduced).enhance(1.05+.60*s)
-    edges = reduced.convert("L").filter(ImageFilter.FIND_EDGES)
-    edges = ImageOps.invert(ImageOps.autocontrast(edges))
-    edge = ImageOps.colorize(edges, black=(20,20,20), white=(255,255,255)).convert("RGB")
-    result = Image.blend(reduced, ImageChops.multiply(reduced,edge), .30+.35*s)
-    return result.filter(ImageFilter.SHARPEN)
-
-def effect(im, style, strength):
-    s = num(strength,70,10,100)/100
-    if style == "digital_paint": return digital_paint(im,strength)
-    if style == "watercolor":
-        x=im.filter(ImageFilter.GaussianBlur(1)); x=ImageOps.posterize(x,5 if s<.7 else 4)
-        return ImageEnhance.Color(x).enhance(1.05+.35*s)
-    if style == "oil":
-        x=im.filter(ImageFilter.MedianFilter(5)); x=ImageOps.posterize(x,4 if s<.75 else 3)
-        return ImageEnhance.Color(x).enhance(1.1+.4*s).filter(ImageFilter.EDGE_ENHANCE)
-    if style == "pencil":
-        g=ImageOps.grayscale(im); inv=ImageOps.invert(g)
-        return ImageOps.colorize(ImageOps.autocontrast(ImageChops.screen(g,inv.filter(ImageFilter.GaussianBlur(8)))),
-                                 black=(40,40,40),white=(255,252,245)).convert("RGB")
-    if style == "cartoon":
-        x=ImageOps.posterize(ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.2+.4*s)).enhance(1.1+.2*s),4 if s<.75 else 3)
-        e=ImageOps.invert(ImageOps.autocontrast(x.convert("L").filter(ImageFilter.FIND_EDGES)))
-        return ImageChops.multiply(x,ImageOps.colorize(e,black=(0,0,0),white=(255,255,255)).convert("RGB"))
-    if style == "pixel":
-        block=max(4,min(13,int(13-9*s))); w,h=im.size
-        x=im.resize((max(1,w//block),max(1,h//block)),Image.Resampling.BILINEAR)
-        return ImageOps.posterize(x,4).resize((w,h),Image.Resampling.NEAREST)
-    if style == "vintage":
-        return ImageOps.colorize(ImageOps.grayscale(im),black=(45,30,25),white=(245,225,180)).convert("RGB")
-    if style == "neon":
-        x=ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.4+.7*s)).enhance(1.1+.2*s)
-        e=ImageOps.autocontrast(x.convert("L").filter(ImageFilter.FIND_EDGES))
-        return Image.blend(x,ImageOps.colorize(e,black=(0,0,20),white=(255,255,255)).convert("RGB"),.2)
-    if style == "grayscale": return ImageOps.grayscale(im).convert("RGB")
-    if style == "sharpen": return ImageEnhance.Sharpness(im).enhance(1+num(strength,70,10,100)/35)
-    if style == "scan":
-        x=ImageOps.autocontrast(ImageOps.grayscale(im),cutoff=2)
-        return ImageEnhance.Contrast(x).enhance(1.1+.35*s).filter(ImageFilter.SHARPEN).convert("RGB")
-    return digital_paint(im,strength)
-
-def rgb(im,r,g,b):
-    fs=[num(r,100,0,200)/100,num(g,100,0,200)/100,num(b,100,0,200)/100]
-    ch=im.convert("RGB").split()
-    return Image.merge("RGB",[c.point(lambda p,f=f:max(0,min(255,int(p*f)))) for c,f in zip(ch,fs)])
-
+def load(b):
+    im=Image.open(io.BytesIO(b));im.load()
+    if im.mode=="RGBA":
+        bg=Image.new("RGB",im.size,"white");bg.paste(im,mask=im.getchannel("A"));im=bg
+    else: im=im.convert("RGB")
+    im.thumbnail((1600,1600),Image.Resampling.LANCZOS);return im
+def ed(im,s=1):
+    x=ImageOps.autocontrast(im.convert("L").filter(ImageFilter.FIND_EDGES))
+    return ImageOps.invert(x).point(lambda p:max(0,min(255,int(p*(1+s)))))
+def digital(im,s):
+    x=ImageOps.posterize(im.filter(ImageFilter.GaussianBlur(1)),5 if s<45 else 4 if s<80 else 3)
+    x=ImageEnhance.Color(x).enhance(1.15+s/150);x=ImageEnhance.Contrast(x).enhance(1.08+s/170)
+    e=ImageOps.colorize(ed(x,s/100),(20,20,25),(255,255,255)).convert("RGB")
+    return Image.blend(x,ImageChops.multiply(x,e),.30+s/250).filter(ImageFilter.SHARPEN)
+def watercolor(im,s): return ImageEnhance.Color(ImageOps.posterize(im.filter(ImageFilter.GaussianBlur(1)),5 if s<60 else 4)).enhance(1.05+s/250).filter(ImageFilter.SMOOTH_MORE)
+def oil(im,s): return ImageEnhance.Color(ImageOps.posterize(im.filter(ImageFilter.MedianFilter(5)),5 if s<55 else 4 if s<85 else 3)).enhance(1.1+s/200).filter(ImageFilter.EDGE_ENHANCE)
+def pencil(im,s):
+    g=ImageOps.grayscale(im);x=ImageChops.screen(g,ImageOps.invert(g).filter(ImageFilter.GaussianBlur(5+int(s/20))))
+    return ImageOps.colorize(ImageOps.autocontrast(x),(35,35,40),(255,250,242)).convert("RGB")
+def ink(im,s): return ImageOps.colorize(ed(im,s/100),(15,15,18),(250,248,240)).convert("RGB")
+def cartoon(im,s):
+    x=ImageOps.posterize(ImageEnhance.Color(im).enhance(1.2+s/150),5 if s<60 else 4 if s<85 else 3)
+    return ImageChops.multiply(x,ImageOps.colorize(ed(x,s/100),(15,15,15),(255,255,255)).convert("RGB"))
+def comic(im,s): return cartoon(im,s)
+def pixel(im,s):
+    b=max(3,min(16,int(16-s*.12)));w,h=im.size;x=im.resize((max(1,w//b),max(1,h//b)),Image.Resampling.BILINEAR)
+    return ImageOps.posterize(x,4 if s<80 else 3).resize((w,h),Image.Resampling.NEAREST)
+def vintage(im,s): return ImageEnhance.Contrast(ImageOps.colorize(ImageOps.grayscale(im),(55,35,25),(248,225,180))).enhance(1+s/400).convert("RGB")
+def sepia(im,s): return ImageOps.colorize(ImageOps.grayscale(im),(55,35,20),(255,238,195)).convert("RGB")
+def neon(im,s):
+    x=ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.4+s/100)).enhance(1.15+s/250)
+    return Image.blend(x,ImageOps.colorize(ed(x,1+s/100),(0,0,25),(255,255,255)).convert("RGB"),.25)
+def hdr(im,s): return ImageEnhance.Sharpness(ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.15+s/250)).enhance(1.1+s/300)).enhance(1.3+s/80)
+def soft(im,s): return Image.blend(im,im.filter(ImageFilter.GaussianBlur(2)),.20+s/500)
+def dream(im,s): return Image.blend(im,ImageEnhance.Color(im.filter(ImageFilter.GaussianBlur(1))).enhance(1.15+s/220),.65)
+def bw(im,s): return ImageEnhance.Contrast(ImageOps.autocontrast(ImageOps.grayscale(im))).enhance(1+s/200).convert("RGB")
+def duo(im,s): return ImageOps.colorize(ImageOps.grayscale(im),(25,35,75),(245,220,150)).convert("RGB")
+def sketch(im,s): return Image.blend(ImageEnhance.Color(im).enhance(1.1),pencil(im,s),.45+s/500)
+def poster(im,s): return ImageEnhance.Contrast(ImageEnhance.Color(ImageOps.posterize(im,3 if s>75 else 4)).enhance(1.15+s/250)).enhance(1.1)
+FX={"digital":digital,"watercolor":watercolor,"oil":oil,"pencil":pencil,"ink":ink,"cartoon":cartoon,"comic":comic,"pixel":pixel,"vintage":vintage,"sepia":sepia,"neon":neon,"hdr":hdr,"soft":soft,"dream":dream,"bw":bw,"duo":duo,"sketch":sketch,"poster":poster}
 @app.get("/")
 def home(): return render_template("index.html")
-
 @app.get("/health")
-def health(): return jsonify(status="ok",service="PhotoLab STEM")
-
+def health(): return jsonify(status="ok")
 @app.post("/api/process")
 def process():
     try:
-        if "image" not in request.files: return jsonify(error="Không nhận được ảnh."),400
-        f=request.files["image"]
-        ext=f.filename.rsplit(".",1)[-1].lower() if "." in f.filename else ""
-        if ext not in ALLOWED: return jsonify(error="Chỉ hỗ trợ JPG, PNG, WEBP."),400
-        raw=f.read()
-        if not raw: return jsonify(error="File ảnh rỗng."),400
-        im=read_image(raw)
-        result=effect(im,request.form.get("style","digital_paint"),request.form.get("strength","70"))
-        result=rgb(result,request.form.get("r","100"),request.form.get("g","100"),request.form.get("b","100"))
-        rot=int(num(request.form.get("rotation","0"),0,-360,360))%360
-        if rot: result=result.rotate(rot,expand=True,resample=Image.Resampling.BICUBIC)
-        out=io.BytesIO(); result.save(out,"PNG",optimize=True); out.seek(0)
-        return send_file(out,mimetype="image/png",download_name="tranh_so_hoa.png",max_age=0)
-    except Exception as e:
-        print("PHOTO_PROCESS_ERROR:",repr(e),flush=True); traceback.print_exc()
-        return jsonify(error="Máy chủ không xử lý được ảnh.",detail=str(e)),500
-
+        if "image" not in request.files:return jsonify(error="Không nhận được ảnh"),400
+        im=load(request.files["image"].read());s=float(request.form.get("strength",70));style=request.form.get("style","digital")
+        out=io.BytesIO();FX.get(style,digital)(im,s).save(out,"PNG");out.seek(0)
+        return send_file(out,mimetype="image/png",download_name="photolab_stem.png")
+    except Exception as e:return jsonify(error="Không xử lý được ảnh",detail=str(e)),500
 @app.errorhandler(413)
-def too_large(e): return jsonify(error="Ảnh quá lớn. Hãy chọn ảnh dưới 12 MB."),413
-
-if __name__=="__main__":
-    app.run(host="0.0.0.0",port=int(os.environ.get("PORT",5000)))
+def big(e):return jsonify(error="Ảnh quá lớn. Tối đa 12 MB."),413
+if __name__=="__main__":app.run(host="0.0.0.0",port=int(os.environ.get("PORT",5000)))
